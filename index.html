@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="廚房設計師">
+<title>廚房配置設計師</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --c1: #FEEAC9;
+  --c2: #FFCDC9;
+  --c3: #FDACAC;
+  --c4: #FD7979;
+  --bg: #fff8f3;
+  --surface: #fffaf7;
+  --surface2: #fff3ec;
+  --border: #f5d9cc;
+  --border2: #f0c4b4;
+  --text: #3a2020;
+  --text2: #7a4f4f;
+  --text3: #b08080;
+  --accent: #e05555;
+  --r: 14px;
+  --r-sm: 10px;
+  --tab-h: 72px;
+  --header-h: 56px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%; overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans TC', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Header ── */
+header {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: var(--header-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px;
+  z-index: 100;
+  padding-top: env(safe-area-inset-top, 0);
+}
+.logo {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 15px; font-weight: 700; color: var(--accent);
+}
+.logo-icon {
+  width: 32px; height: 32px; background: var(--c4);
+  border-radius: 9px; display: flex; align-items: center;
+  justify-content: center; font-size: 16px;
+}
+.hbtns { display: flex; gap: 8px; }
+.hbtn {
+  padding: 7px 13px; border-radius: 20px;
+  font-size: 12px; font-weight: 600;
+  border: none; cursor: pointer;
+  font-family: 'Noto Sans TC', sans-serif;
+  transition: all 0.15s;
+}
+.hbtn-share { background: var(--c4); color: #fff; }
+.hbtn-save  { background: var(--surface2); color: var(--text2); border: 1px solid var(--border2); }
+
+/* ── Main canvas area ── */
+#canvasArea {
+  position: fixed;
+  top: var(--header-h);
+  left: 0; right: 0;
+  bottom: calc(var(--tab-h) + var(--safe-bottom));
+  background: var(--c1);
+  overflow: hidden;
+  touch-action: none;
+}
+#canvas { display: block; touch-action: none; cursor: default; }
+
+.canvas-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(255,248,243,0.9);
+  border: 1px solid var(--border);
+  border-radius: 20px; padding: 4px 10px;
+  font-size: 10px; color: var(--text3);
+  font-family: 'DM Mono', monospace;
+  pointer-events: none;
+}
+
+/* Selection toolbar - floats above canvas when item selected */
+#selToolbar {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+  background: var(--surface);
+  border: 1.5px solid var(--border2);
+  border-radius: 24px;
+  display: none; align-items: center; gap: 0;
+  box-shadow: 0 4px 20px rgba(200,100,80,0.15);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sel-btn {
+  padding: 10px 16px; font-size: 12px; font-weight: 500;
+  color: var(--text2); background: transparent; border: none;
+  cursor: pointer; font-family: 'Noto Sans TC', sans-serif;
+  border-right: 1px solid var(--border);
+  transition: background 0.12s;
+}
+.sel-btn:last-child { border-right: none; }
+.sel-btn:active { background: var(--c1); }
+.sel-btn-del { color: var(--accent); }
+
+/* ── Bottom tab bar ── */
+#tabBar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(var(--tab-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex; z-index: 100;
+}
+.tab {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 3px; cursor: pointer;
+  transition: all 0.15s;
+  padding-top: 6px;
+}
+.tab-icon { font-size: 22px; line-height: 1; }
+.tab-label { font-size: 10px; font-weight: 500; color: var(--text3); }
+.tab.active .tab-label { color: var(--accent); }
+.tab.active .tab-icon { transform: scale(1.1); }
+
+/* ── Sheets (slide-up panels) ── */
+.sheet-overlay {
+  position: fixed; inset: 0; background: rgba(50,20,20,0.3);
+  z-index: 200; display: none; align-items: flex-end;
+}
+.sheet-overlay.open { display: flex; }
+
+.sheet {
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  width: 100%; max-height: 85vh;
+  overflow: hidden; display: flex; flex-direction: column;
+  animation: slideUp 0.28s cubic-bezier(0.34,1.2,0.64,1);
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+.sheet-handle {
+  width: 36px; height: 4px; background: var(--border2);
+  border-radius: 2px; margin: 12px auto 0;
+  flex-shrink: 0;
+}
+.sheet-title {
+  font-size: 16px; font-weight: 700;
+  padding: 12px 20px 0; color: var(--text);
+  flex-shrink: 0;
+}
+.sheet-body { overflow-y: auto; padding: 16px 20px 24px; flex: 1; }
+
+/* Furniture grid in sheet */
+.furn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.furn-card {
+  background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: var(--r); padding: 12px 6px 10px;
+  text-align: center; cursor: pointer;
+  transition: all 0.13s; user-select: none;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.furn-card:active { transform: scale(0.94); background: var(--c2); border-color: var(--c4); }
+.furn-icon { font-size: 26px; line-height: 1; }
+.furn-name { font-size: 12px; font-weight: 500; color: var(--text); }
+.furn-sz { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+/* Settings sheet */
+.setting-group { margin-bottom: 20px; }
+.setting-group-title {
+  font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--text3);
+  margin-bottom: 10px;
+}
+.setting-row {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 10px;
+}
+.setting-label { font-size: 14px; color: var(--text2); }
+.setting-input {
+  width: 88px; background: var(--surface2);
+  border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  color: var(--text); font-size: 15px; padding: 8px 10px;
+  font-family: 'DM Mono', monospace; text-align: right;
+}
+.setting-input:focus { outline: none; border-color: var(--c4); }
+
+.mode-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.mode-btn {
+  padding: 12px; font-size: 13px; font-weight: 500;
+  text-align: center; border: 1.5px solid var(--border);
+  border-radius: var(--r-sm); cursor: pointer;
+  background: var(--surface2); color: var(--text2);
+  transition: all 0.13s;
+}
+.mode-btn.active { background: var(--c3); border-color: var(--c4); color: var(--text); font-weight: 700; }
+
+/* Props sheet */
+.prop-header {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 18px;
+}
+.prop-icon-big { font-size: 36px; }
+.prop-name { font-size: 18px; font-weight: 700; }
+.prop-sub { font-size: 12px; color: var(--text3); margin-top: 2px; font-family: 'DM Mono', monospace; }
+.prop-field { margin-bottom: 14px; }
+.prop-label { font-size: 12px; color: var(--text3); margin-bottom: 5px; display: block; letter-spacing: 0.5px; }
+.prop-input {
+  width: 100%; background: var(--surface2);
+  border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  color: var(--text); font-size: 16px; padding: 10px 12px;
+  font-family: 'Noto Sans TC', sans-serif;
+}
+.prop-input:focus { outline: none; border-color: var(--c4); }
+.prop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.prop-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.prop-btn {
+  width: 100%; padding: 14px; border-radius: var(--r);
+  font-size: 15px; font-weight: 600; cursor: pointer;
+  font-family: 'Noto Sans TC', sans-serif; border: none;
+  transition: all 0.13s;
+}
+.prop-btn-rot { background: var(--c1); color: var(--text); }
+.prop-btn-dup { background: var(--surface2); color: var(--text2); border: 1.5px solid var(--border); }
+.prop-btn-del { background: #fff0f0; color: var(--accent); border: 1.5px solid var(--c3); }
+.prop-btn:active { transform: scale(0.97); }
+
+/* AI sheet */
+.ai-prompt-btn {
+  width: 100%; padding: 15px;
+  background: linear-gradient(135deg, var(--c2), var(--c3));
+  border: none; border-radius: var(--r);
+  font-size: 15px; font-weight: 700; color: var(--text);
+  cursor: pointer; font-family: 'Noto Sans TC', sans-serif;
+  transition: all 0.13s;
+}
+.ai-prompt-btn:active { transform: scale(0.97); }
+.ai-result {
+  margin-top: 14px; padding: 14px;
+  background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: var(--r); font-size: 13px; color: var(--text2);
+  line-height: 1.8; white-space: pre-wrap; display: none;
+}
+.ai-loading { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 13px; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Legend */
+.legend { display: flex; flex-direction: column; gap: 8px; }
+.leg-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text2); }
+.leg-dot { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: calc(var(--tab-h) + var(--safe-bottom) + 12px);
+  left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--text); color: #fff;
+  border-radius: 20px; padding: 10px 20px;
+  font-size: 13px; z-index: 999;
+  opacity: 0; transition: all 0.25s cubic-bezier(0.34,1.4,0.64,1);
+  white-space: nowrap; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏠</div>
+    廚房配置設計師
+  </div>
+  <div class="hbtns">
+    <button class="hbtn hbtn-save" onclick="saveImage()">儲存</button>
+    <button class="hbtn hbtn-share" onclick="shareLayout()">分享 📋</button>
+  </div>
+</header>
+
+<!-- Canvas -->
+<div id="canvasArea">
+  <canvas id="canvas"></canvas>
+  <div class="canvas-badge" id="scaleBadge">格線 = 10cm</div>
+  <!-- Floating toolbar when item selected -->
+  <div id="selToolbar">
+    <button class="sel-btn" onclick="rotSel()">↻ 旋轉</button>
+    <button class="sel-btn" onclick="dupSel()">⧉ 複製</button>
+    <button class="sel-btn" onclick="openSheet('props')">✏️ 編輯</button>
+    <button class="sel-btn sel-btn-del" onclick="deleteSelected()">✕ 刪除</button>
+  </div>
+</div>
+
+<!-- Bottom Tab Bar -->
+<div id="tabBar">
+  <div class="tab active" id="tab-canvas" onclick="switchTab('canvas')">
+    <span class="tab-icon">🏠</span>
+    <span class="tab-label">平面圖</span>
+  </div>
+  <div class="tab" id="tab-add" onclick="openSheet('add')">
+    <span class="tab-icon">➕</span>
+    <span class="tab-label">新增家具</span>
+  </div>
+  <div class="tab" id="tab-settings" onclick="openSheet('settings')">
+    <span class="tab-icon">⚙️</span>
+    <span class="tab-label">房間設定</span>
+  </div>
+  <div class="tab" id="tab-ai" onclick="openSheet('ai')">
+    <span class="tab-icon">✨</span>
+    <span class="tab-label">AI 建議</span>
+  </div>
+</div>
+
+<!-- Sheet: Add furniture -->
+<div class="sheet-overlay" id="sheet-add" onclick="closeSheetByOverlay(event, 'add')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">新增家具</div>
+    <div class="sheet-body">
+      <div class="furn-grid" id="palette"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sheet: Settings -->
+<div class="sheet-overlay" id="sheet-settings" onclick="closeSheetByOverlay(event, 'settings')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">房間設定</div>
+    <div class="sheet-body">
+
+      <div class="setting-group">
+        <div class="setting-group-title">房間模式</div>
+        <div class="mode-btns">
+          <div class="mode-btn active" id="modeBtn1" onclick="setMode(1)">單一房間</div>
+          <div class="mode-btn" id="modeBtn2" onclick="setMode(2)">兩間打通</div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title" id="room1Label">廚房尺寸</div>
+        <div class="setting-row">
+          <span class="setting-label">寬 (cm)</span>
+          <input class="setting-input" id="r1W" type="number" inputmode="numeric" value="280" min="100" max="600" onchange="draw()">
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">長 (cm)</span>
+          <input class="setting-input" id="r1H" type="number" inputmode="numeric" value="280" min="100" max="600" onchange="draw()">
+        </div>
+      </div>
+
+      <div class="setting-group" id="room2Group" style="display:none">
+        <div class="setting-group-title">第二個房間尺寸</div>
+        <div class="setting-row">
+          <span class="setting-label">寬 (cm)</span>
+          <input class="setting-input" id="r2W" type="number" inputmode="numeric" value="250" min="100" max="600" onchange="draw()">
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">長 (cm)</span>
+          <input class="setting-input" id="r2H" type="number" inputmode="numeric" value="280" min="100" max="600" onchange="draw()">
+        </div>
+      </div>
+
+      <div class="setting-group" id="openingGroup" style="display:none">
+        <div class="setting-group-title">打通開口</div>
+        <div class="setting-row">
+          <span class="setting-label">開口寬度 (cm)</span>
+          <input class="setting-input" id="openingW" type="number" inputmode="numeric" value="120" min="60" max="300" onchange="draw()">
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">圖例</div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <button class="prop-btn prop-btn-del" style="margin-top:8px" onclick="resetAll()">重置所有配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sheet: Props -->
+<div class="sheet-overlay" id="sheet-props" onclick="closeSheetByOverlay(event, 'props')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">家具屬性</div>
+    <div class="sheet-body" id="propsBody">
+    </div>
+  </div>
+</div>
+
+<!-- Sheet: AI -->
+<div class="sheet-overlay" id="sheet-ai" onclick="closeSheetByOverlay(event, 'ai')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">✨ AI 設計建議</div>
+    <div class="sheet-body">
+      <button class="ai-prompt-btn" id="aiBtn" onclick="getAiAdvice()">分析目前廚房配置</button>
+      <div class="ai-result" id="aiResult"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Data ─────────────────────────────────────────────────────
+const FURN = [
+  { type:'fridge',   name:'冰箱',     icon:'🧊', w:76,  h:76,  fc:'#e8f5e9', sc:'#43a047' },
+  { type:'stove',    name:'瓦斯爐',   icon:'🔥', w:60,  h:60,  fc:'#fff3e0', sc:'#fb8c00' },
+  { type:'sink',     name:'水槽',     icon:'🚿', w:80,  h:60,  fc:'#e3f2fd', sc:'#1e88e5' },
+  { type:'cabinet',  name:'電器櫃',   icon:'📦', w:60,  h:90,  fc:'#ede7f6', sc:'#7e57c2' },
+  { type:'counter',  name:'流理台',   icon:'🍳', w:120, h:60,  fc:'#fff8e1', sc:'#ffb300' },
+  { type:'table',    name:'餐桌',     icon:'🪑', w:120, h:80,  fc:'#fce4ec', sc:'#e53935' },
+  { type:'oven',     name:'烤箱',     icon:'♨️', w:60,  h:60,  fc:'#fbe9e7', sc:'#ff5722' },
+  { type:'hood',     name:'抽油煙機', icon:'💨', w:90,  h:50,  fc:'#eceff1', sc:'#607d8b' },
+  { type:'sofa',     name:'沙發',     icon:'🛋️', w:180, h:80,  fc:'#f3e5f5', sc:'#8e24aa' },
+  { type:'tv',       name:'電視櫃',   icon:'📺', w:120, h:40,  fc:'#e8eaf6', sc:'#3949ab' },
+];
+const SCALE=2, GRID=20, WALL=12;
+let roomMode=1, items=[], selId=null;
+let dragging=false, dOffX=0, dOffY=0, idC=0;
+let longTimer=null, touchStartX=0, touchStartY=0, touchMoved=false;
+let pinching=false, pinchDist0=0, pinchItem=null;
+
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+
+function getFDef(t){ return FURN.find(f=>f.type===t)||FURN[0]; }
+
+// ── Init ─────────────────────────────────────────────────────
+function init(){
+  buildPalette(); buildLegend();
+  loadFromURL();
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+}
+
+function buildPalette(){
+  const g=document.getElementById('palette'); g.innerHTML='';
+  FURN.forEach(f=>{
+    const d=document.createElement('div');
+    d.className='furn-card';
+    d.innerHTML=`<span class="furn-icon">${f.icon}</span><span class="furn-name">${f.name}</span><span class="furn-sz">${f.w}×${f.h}</span>`;
+    d.addEventListener('click',()=>{ addItem(f.type); closeSheet('add'); });
+    g.appendChild(d);
+  });
+}
+
+function buildLegend(){
+  const l=document.getElementById('legend'); l.innerHTML='';
+  FURN.slice(0,6).forEach(f=>{
+    l.innerHTML+=`<div class="leg-item"><div class="leg-dot" style="background:${f.sc}"></div>${f.name} — ${f.w}×${f.h}cm</div>`;
+  });
+  l.innerHTML+=`<div class="leg-item"><div class="leg-dot" style="background:#d4b8a8"></div>牆壁</div>`;
+  l.innerHTML+=`<div class="leg-item"><div class="leg-dot" style="background:#fd7979;opacity:.6"></div>打通開口</div>`;
+}
+
+// ── Resize ───────────────────────────────────────────────────
+function resizeCanvas(){
+  const a=document.getElementById('canvasArea');
+  canvas.width=a.clientWidth;
+  canvas.height=a.clientHeight;
+  draw();
+}
+
+// ── Room helpers ──────────────────────────────────────────────
+function getDims(){
+  return {
+    r1w:parseInt(document.getElementById('r1W').value)||280,
+    r1h:parseInt(document.getElementById('r1H').value)||280,
+    r2w:parseInt(document.getElementById('r2W').value)||250,
+    r2h:parseInt(document.getElementById('r2H').value)||280,
+    openW:parseInt(document.getElementById('openingW').value)||120,
+  };
+}
+
+function getOrigin(){
+  const {r1w,r1h,r2w,r2h}=getDims();
+  const tw = roomMode===1 ? r1w*SCALE : (r1w+r2w)*SCALE+WALL;
+  const th = roomMode===1 ? r1h*SCALE : Math.max(r1h,r2h)*SCALE;
+  const ox=Math.max(40,(canvas.width-tw)/2);
+  const oy=Math.max(30,(canvas.height-th)/2);
+  return {ox,oy};
+}
+
+// ── Draw ──────────────────────────────────────────────────────
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const {r1w,r1h,r2w,r2h,openW}=getDims();
+  const {ox,oy}=getOrigin();
+  const R1W=r1w*SCALE, R1H=r1h*SCALE, R2W=r2w*SCALE, R2H=r2h*SCALE;
+
+  // Floor
+  ctx.fillStyle='rgba(255,255,255,0.55)';
+  if(roomMode===1){
+    ctx.fillRect(ox+WALL,oy+WALL,R1W-WALL*2,R1H-WALL*2);
+  } else {
+    ctx.fillStyle='rgba(255,240,236,0.5)';
+    ctx.fillRect(ox+WALL,oy+WALL,R1W-WALL,R1H-WALL*2);
+    ctx.fillStyle='rgba(255,248,243,0.5)';
+    ctx.fillRect(ox+R1W,oy+WALL,R2W-WALL,R2H-WALL*2);
+  }
+
+  // Grid
+  ctx.strokeStyle='rgba(200,150,130,0.15)'; ctx.lineWidth=0.5;
+  const gxMax=ox+(roomMode===1?R1W:R1W+R2W);
+  const gyMax=oy+Math.max(R1H,roomMode===1?0:R2H);
+  for(let x=ox;x<=gxMax;x+=GRID){ctx.beginPath();ctx.moveTo(x,oy);ctx.lineTo(x,gyMax);ctx.stroke();}
+  for(let y=oy;y<=gyMax;y+=GRID){ctx.beginPath();ctx.moveTo(ox,y);ctx.lineTo(gxMax,y);ctx.stroke();}
+
+  drawWalls(ox,oy,R1W,R1H,true);
+  if(roomMode===2){
+    drawWalls(ox+R1W,oy,R2W,R2H,false);
+    drawOpening(ox,oy,R1W,R1H,R2H,openW);
+    ctx.fillStyle='rgba(200,100,80,0.4)'; ctx.font='bold 11px "Noto Sans TC"'; ctx.textAlign='center';
+    ctx.fillText('廚房',ox+R1W/2,oy+R1H-16);
+    ctx.fillText('客廳／餐廳',ox+R1W+R2W/2,oy+R2H-16);
+  }
+
+  // Dimensions
+  ctx.fillStyle='rgba(180,110,90,0.6)'; ctx.font='10px "DM Mono"'; ctx.textAlign='center';
+  ctx.fillText(`${r1w}cm`,ox+R1W/2,oy-7);
+  if(roomMode===2) ctx.fillText(`${r2w}cm`,ox+R1W+R2W/2,oy-7);
+  ctx.save(); ctx.translate(ox-14,oy+R1H/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText(`${r1h}cm`,0,0); ctx.restore();
+
+  items.forEach(it=>drawItem(it));
+}
+
+function drawWalls(ox,oy,RW,RH,isLeft){
+  ctx.fillStyle='#d4b8a8';
+  ctx.fillRect(ox,oy,RW,WALL);
+  ctx.fillRect(ox,oy+RH-WALL,RW,WALL);
+  ctx.fillRect(ox,oy,WALL,RH);
+  ctx.fillRect(ox+RW-WALL,oy,WALL,RH);
+  if(isLeft && roomMode===1){
+    [oy+40, oy+170].forEach(dy=>{
+      ctx.fillStyle='#fff8f3'; ctx.fillRect(ox+RW-WALL,dy,WALL,70);
+      ctx.strokeStyle='#fd7979'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.arc(ox+RW-WALL,dy,70,0,Math.PI/2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle='#fd7979'; ctx.font='11px "Noto Sans TC"'; ctx.textAlign='left';
+      ctx.fillText('門',ox+RW+2,dy-2);
+    });
+  }
+  if(isLeft && roomMode===2){
+    ctx.fillStyle='#fff8f3'; ctx.fillRect(ox,oy+40,WALL,70);
+    ctx.strokeStyle='#fd7979'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.arc(ox,oy+40,70,0,Math.PI/2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#fd7979'; ctx.font='11px "Noto Sans TC"'; ctx.textAlign='center';
+    ctx.fillText('門',ox-8,oy+36);
+  }
+}
+
+function drawOpening(ox,oy,R1W,R1H,R2H,openWcm){
+  const openPx=openWcm*SCALE;
+  const totalH=Math.max(R1H,R2H);
+  const wx=ox+R1W-WALL;
+  const cy=oy+totalH/2;
+  const top=cy-openPx/2, bot=cy+openPx/2;
+  ctx.fillStyle='#fff8f3'; ctx.fillRect(wx,top,WALL*2,openPx);
+  ctx.save(); ctx.strokeStyle='rgba(253,121,121,0.4)'; ctx.lineWidth=1;
+  for(let y=top;y<bot;y+=8){ctx.beginPath();ctx.moveTo(wx,y);ctx.lineTo(wx+WALL*2,y+8);ctx.stroke();}
+  ctx.restore();
+  ctx.strokeStyle='#fd7979'; ctx.lineWidth=2; ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(wx,top);ctx.lineTo(wx+WALL*2,top);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(wx,bot);ctx.lineTo(wx+WALL*2,bot);ctx.stroke();
+  ctx.fillStyle='#fd7979'; ctx.font='bold 10px "DM Mono"'; ctx.textAlign='center';
+  ctx.fillText(`↔${openWcm}cm`,wx+WALL,top-5);
+  ctx.fillStyle='rgba(253,121,121,0.7)'; ctx.font='10px "Noto Sans TC"';
+  ctx.fillText('打通',wx+WALL,bot+12);
+}
+
+function drawItem(it){
+  const f=getFDef(it.type);
+  const isSel=it.id===selId;
+  ctx.save();
+  ctx.translate(it.x+it.w/2,it.y+it.h/2);
+  ctx.rotate((it.rot||0)*Math.PI/180);
+  if(isSel){ctx.shadowColor='rgba(253,121,121,0.6)';ctx.shadowBlur=18;}
+  ctx.fillStyle=f.fc; ctx.strokeStyle=isSel?'#fd7979':f.sc;
+  ctx.lineWidth=isSel?2.5:1.5;
+  rRect(ctx,-it.w/2,-it.h/2,it.w,it.h,5);
+  ctx.fill(); ctx.stroke(); ctx.shadowBlur=0;
+  ctx.strokeStyle=f.sc+'44'; ctx.lineWidth=0.5;
+  ctx.beginPath();ctx.moveTo(-it.w/2+4,-it.h/2+4);ctx.lineTo(it.w/2-4,-it.h/2+4);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-it.w/2+4,it.h/2-4);ctx.lineTo(it.w/2-4,it.h/2-4);ctx.stroke();
+  ctx.font=`${Math.min(it.w,it.h)*0.3}px serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(f.icon,0,-6);
+  ctx.fillStyle=f.sc; ctx.font=`500 10px "Noto Sans TC"`;
+  ctx.fillText(it.label||f.name,0,it.h/2-10);
+  ctx.fillStyle=f.sc+'99'; ctx.font=`9px "DM Mono"`;
+  ctx.fillText(`${Math.round(it.w/SCALE)}×${Math.round(it.h/SCALE)}`,0,it.h/2-1);
+  ctx.restore();
+  if(isSel){
+    ctx.strokeStyle='#fd7979'; ctx.lineWidth=1.5; ctx.setLineDash([5,3]);
+    ctx.strokeRect(it.x-4,it.y-4,it.w+8,it.h+8);
+    ctx.setLineDash([]);
+  }
+}
+
+function rRect(c,x,y,w,h,r){
+  c.beginPath();
+  c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);
+  c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);
+  c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);
+  c.closePath();
+}
+
+// ── Selection toolbar ─────────────────────────────────────────
+function updateSelToolbar(){
+  const tb=document.getElementById('selToolbar');
+  tb.style.display=selId?'flex':'none';
+}
+
+// ── Touch / Mouse events ──────────────────────────────────────
+function getPos(e){
+  const r=canvas.getBoundingClientRect();
+  const sx=canvas.width/r.width, sy=canvas.height/r.height;
+  if(e.touches&&e.touches.length>0) return {x:(e.touches[0].clientX-r.left)*sx,y:(e.touches[0].clientY-r.top)*sy};
+  return {x:(e.clientX-r.left)*sx,y:(e.clientY-r.top)*sy};
+}
+function itemAt(x,y){
+  for(let i=items.length-1;i>=0;i--){
+    const it=items[i];
+    if(x>=it.x&&x<=it.x+it.w&&y>=it.y&&y<=it.y+it.h) return it;
+  }
+  return null;
+}
+function snap(v){return Math.round(v/(GRID/2))*(GRID/2);}
+
+canvas.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(e.touches.length===2){ pinching=true; pinchDist0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); return; }
+  const {x,y}=getPos(e);
+  touchStartX=x; touchStartY=y; touchMoved=false;
+  const it=itemAt(x,y);
+  if(it){
+    selId=it.id; dragging=true; dOffX=x-it.x; dOffY=y-it.y;
+    longTimer=setTimeout(()=>{deleteSelected();},900);
+    draw(); updateSelToolbar();
+  }
+},{passive:false});
+
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(pinching) return;
+  clearTimeout(longTimer);
+  const {x,y}=getPos(e);
+  if(Math.abs(x-touchStartX)>5||Math.abs(y-touchStartY)>5) touchMoved=true;
+  if(!dragging||!selId) return;
+  const it=items.find(i=>i.id===selId); if(!it) return;
+  it.x=snap(x-dOffX); it.y=snap(y-dOffY);
+  draw();
+},{passive:false});
+
+canvas.addEventListener('touchend',e=>{
+  e.preventDefault();
+  clearTimeout(longTimer);
+  pinching=false; dragging=false;
+  if(!touchMoved && selId===null){
+    const r=canvas.getBoundingClientRect();
+    const sx=canvas.width/r.width, sy=canvas.height/r.height;
+    const lx=(e.changedTouches[0].clientX-r.left)*sx;
+    const ly=(e.changedTouches[0].clientY-r.top)*sy;
+    const it=itemAt(lx,ly);
+    if(!it){selId=null; draw(); updateSelToolbar();}
+  }
+},{passive:false});
+
+canvas.addEventListener('mousedown',e=>{
+  const {x,y}=getPos(e); const it=itemAt(x,y);
+  if(it){selId=it.id;dragging=true;dOffX=x-it.x;dOffY=y-it.y;}
+  else selId=null;
+  draw(); updateSelToolbar();
+});
+canvas.addEventListener('mousemove',e=>{
+  if(!dragging||!selId) return;
+  const {x,y}=getPos(e); const it=items.find(i=>i.id===selId); if(!it) return;
+  it.x=snap(x-dOffX); it.y=snap(y-dOffY); draw();
+});
+canvas.addEventListener('mouseup',()=>{dragging=false;});
+canvas.addEventListener('contextmenu',e=>{
+  e.preventDefault(); const {x,y}=getPos(e); const it=itemAt(x,y);
+  if(it){selId=it.id;deleteSelected();}
+});
+
+// ── Item actions ──────────────────────────────────────────────
+function addItem(type){
+  const f=getFDef(type);
+  const {ox,oy}=getOrigin();
+  items.push({id:idC++,type,x:snap(ox+WALL+10),y:snap(oy+WALL+10),w:f.w*SCALE,h:f.h*SCALE,rot:0,label:f.name});
+  selId=items[items.length-1].id;
+  draw(); updateSelToolbar();
+  toast(`已新增 ${f.name}，拖拉移動位置`);
+}
+
+function rotSel(){
+  const it=items.find(i=>i.id===selId); if(!it) return;
+  [it.w,it.h]=[it.h,it.w]; it.rot=((it.rot||0)+90)%360;
+  draw(); toast('已旋轉 90°');
+}
+
+function dupSel(){
+  const it=items.find(i=>i.id===selId); if(!it) return;
+  const c={...it,id:idC++,x:it.x+24,y:it.y+24};
+  items.push(c); selId=c.id;
+  draw(); updateSelToolbar(); toast('已複製');
+}
+
+function deleteSelected(){
+  if(!selId) return;
+  const it=items.find(i=>i.id===selId);
+  items=items.filter(i=>i.id!==selId);
+  selId=null; dragging=false;
+  draw(); updateSelToolbar();
+  if(it) toast(`已刪除 ${getFDef(it.type).name}`);
+}
+
+// ── Props sheet ───────────────────────────────────────────────
+function openPropsSheet(){
+  if(!selId) return;
+  const it=items.find(i=>i.id===selId); if(!it) return;
+  const f=getFDef(it.type);
+  document.getElementById('propsBody').innerHTML=`
+    <div class="prop-header">
+      <span class="prop-icon-big">${f.icon}</span>
+      <div><div class="prop-name">${f.name}</div>
+      <div class="prop-sub">${Math.round(it.w/SCALE)}×${Math.round(it.h/SCALE)} cm | 旋轉 ${it.rot||0}°</div></div>
+    </div>
+    <div class="prop-field">
+      <span class="prop-label">標籤名稱</span>
+      <input class="prop-input" id="pi-label" value="${it.label||f.name}">
+    </div>
+    <div class="prop-grid">
+      <div class="prop-field"><span class="prop-label">寬 (cm)</span><input class="prop-input" id="pi-w" type="number" inputmode="numeric" value="${Math.round(it.w/SCALE)}"></div>
+      <div class="prop-field"><span class="prop-label">深 (cm)</span><input class="prop-input" id="pi-h" type="number" inputmode="numeric" value="${Math.round(it.h/SCALE)}"></div>
+    </div>
+    <div class="prop-actions">
+      <button class="prop-btn prop-btn-rot" onclick="applyProps()">✓ 套用變更</button>
+      <button class="prop-btn prop-btn-dup" onclick="rotSel()">↻ 旋轉 90°</button>
+      <button class="prop-btn prop-btn-dup" onclick="dupSel()">⧉ 複製</button>
+      <button class="prop-btn prop-btn-del" onclick="deleteSelected();closeSheet('props')">✕ 刪除</button>
+    </div>`;
+  openSheet('props');
+}
+
+function applyProps(){
+  const it=items.find(i=>i.id===selId); if(!it) return;
+  it.label=document.getElementById('pi-label').value;
+  const nw=parseFloat(document.getElementById('pi-w').value)*SCALE;
+  const nh=parseFloat(document.getElementById('pi-h').value)*SCALE;
+  if(nw>0) it.w=nw; if(nh>0) it.h=nh;
+  draw(); closeSheet('props'); toast('已更新');
+}
+
+// ── Mode ──────────────────────────────────────────────────────
+function setMode(m){
+  roomMode=m;
+  document.getElementById('modeBtn1').classList.toggle('active',m===1);
+  document.getElementById('modeBtn2').classList.toggle('active',m===2);
+  document.getElementById('room2Group').style.display=m===2?'block':'none';
+  document.getElementById('openingGroup').style.display=m===2?'block':'none';
+  draw();
+}
+
+// ── Sheet helpers ─────────────────────────────────────────────
+function openSheet(name){
+  if(name==='props') openPropsSheet();
+  else document.getElementById('sheet-'+name).classList.add('open');
+}
+function closeSheet(name){ document.getElementById('sheet-'+name).classList.remove('open'); }
+function closeSheetByOverlay(e,name){ if(e.target===e.currentTarget) closeSheet(name); }
+
+// ── Tab bar ───────────────────────────────────────────────────
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+// ── Reset & defaults ──────────────────────────────────────────
+function resetAll(){
+  if(!confirm('確定要重置所有配置嗎？')) return;
+  items=[]; selId=null; idC=0;
+  addDefaults(); draw(); updateSelToolbar();
+  closeSheet('settings'); toast('已重置');
+}
+
+function addDefaults(){
+  const {ox,oy}=getOrigin();
+  [
+    {type:'cabinet',x:ox+WALL+5,y:oy+WALL+5},
+    {type:'fridge', x:ox+WALL+5,y:oy+WALL+5+90*SCALE+8},
+    {type:'stove',  x:ox+WALL+5,y:oy+WALL+5+(90+76)*SCALE+16},
+    {type:'sink',   x:ox+WALL+5+60*SCALE+10,y:oy+WALL+5+(90+76)*SCALE+16},
+  ].forEach(d=>{
+    const f=getFDef(d.type);
+    items.push({id:idC++,type:d.type,x:snap(d.x),y:snap(d.y),w:f.w*SCALE,h:f.h*SCALE,rot:0,label:f.name});
+  });
+}
+
+// ── Share & Save ──────────────────────────────────────────────
+function saveImage(){
+  const link=document.createElement('a');
+  link.download='kitchen-layout.png';
+  link.href=canvas.toDataURL('image/png');
+  link.click(); toast('圖片已儲存！');
+}
+
+function shareLayout(){
+  const data={
+    mode:roomMode,
+    r1w:parseInt(document.getElementById('r1W').value),
+    r1h:parseInt(document.getElementById('r1H').value),
+    r2w:parseInt(document.getElementById('r2W').value),
+    r2h:parseInt(document.getElementById('r2H').value),
+    openW:parseInt(document.getElementById('openingW').value),
+    items:items.map(it=>({type:it.type,x:it.x,y:it.y,w:it.w,h:it.h,rot:it.rot||0,label:it.label}))
+  };
+  const enc=btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  const url=window.location.href.split('?')[0]+'?layout='+enc;
+  if(navigator.clipboard) navigator.clipboard.writeText(url).then(()=>toast('連結已複製！傳給朋友吧 🎉'));
+  else { prompt('複製這個連結：',url); }
+}
+
+function loadFromURL(){
+  const p=new URLSearchParams(window.location.search);
+  const l=p.get('layout');
+  if(!l){addDefaults();return;}
+  try{
+    const d=JSON.parse(decodeURIComponent(escape(atob(l))));
+    roomMode=d.mode||1;
+    document.getElementById('r1W').value=d.r1w||280;
+    document.getElementById('r1H').value=d.r1h||280;
+    document.getElementById('r2W').value=d.r2w||250;
+    document.getElementById('r2H').value=d.r2h||280;
+    document.getElementById('openingW').value=d.openW||120;
+    setMode(roomMode);
+    items=d.items.map(it=>({...it,id:idC++}));
+    toast('已載入分享的配置！');
+  }catch(e){addDefaults();}
+}
+
+// ── AI ────────────────────────────────────────────────────────
+async function getAiAdvice(){
+  const btn=document.getElementById('aiBtn');
+  const res=document.getElementById('aiResult');
+  res.style.display='block';
+  res.innerHTML='<div class="ai-loading"><div class="spinner"></div>AI 分析中，請稍候...</div>';
+  btn.disabled=true;
+  const {r1w,r1h,r2w,r2h,openW}=getDims();
+  const {ox,oy}=getOrigin();
+  const layout=items.map(it=>{
+    const f=getFDef(it.type);
+    return `${f.name}(${Math.round(it.w/SCALE)}×${Math.round(it.h/SCALE)}cm) X:${Math.round((it.x-ox)/SCALE)} Y:${Math.round((it.y-oy)/SCALE)}`;
+  }).join('、');
+  const roomDesc=roomMode===2
+    ?`廚房${r1w}×${r1h}cm + 打通至${r2w}×${r2h}cm的房間，打通開口${openW}cm`
+    :`廚房${r1w}×${r1h}cm`;
+  const prompt=`我的空間：${roomDesc}。冰箱76×76cm。目前配置：${layout}。\n請用繁體中文條列式給建議：\n1) 冰箱位置是否合適\n2) 工作三角形（冰箱/爐具/水槽）評估\n3) 打通後的動線建議\n4) 安全注意（爐具離冰箱距離等）\n5) 最重要的改善建議`;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    const data=await r.json();
+    res.textContent=data.content?.map(c=>c.text||'').join('')||'無法取得建議';
+  }catch(e){res.textContent='分析失敗，請稍後再試。';}
+  btn.disabled=false;
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+init();
+</script>
+</body>
+</html>
